@@ -10,6 +10,9 @@ This directory contains a collection of Cloud Run deployment examples and refere
 |---|---|---|
 | [`helloworld-service/`](./helloworld-service/) | **Example** | Minimal HTTP server (Shell/Docker) |
 | [`helloworld-job/`](./helloworld-job/) | **Example** | Minimal Batch Job (Shell/Docker) |
+| [`nginx-sidecar/`](./nginx-sidecar/) | **Example** | Multi-container with Nginx reverse proxy |
+| [`video-encoding-job/`](./video-encoding-job/) | **Example** | GPU-accelerated video transcoding (FFmpeg) |
+| [`gcloud-report-service/`](./gcloud-report-service/) | **Example** | Serverless Admin using `gcloud` CLI |
 | `../../reference/cloudrun/` | **Reference** | Reusable templates for CI/CD and manifests |
 
 ---
