@@ -1,0 +1,68 @@
+# Cloud Run Service Manifest (Reference Template)
+#
+# This file follows the Knative Serving specification.
+# Use this for declarative, version-controlled deployments.
+#
+# Usage:
+#   gcloud run services replace service.yaml
+
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: ctm-v1-service
+  labels:
+    cloud.googleapis.com/location: us-central1
+spec:
+  template:
+    metadata:
+      annotations:
+        # Minimum number of instances to keep warm (avoids cold starts)
+        autoscaling.knative.dev/minScale: '0'
+        # Maximum number of instances to scale up to
+        autoscaling.knative.dev/maxScale: '10'
+    spec:
+      containerConcurrency: 80
+      timeoutSeconds: 300
+      serviceAccountName: <YOUR_SERVICE_ACCOUNT_EMAIL>
+      containers:
+        # Main Application Container
+        - image: <YOUR_IMAGE_PATH>
+          ports:
+            - containerPort: 8080
+          resources:
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          env:
+            - name: NODE_ENV
+              value: production
+            # Example of mapping a Secret to an Env Var
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: database-password
+                  key: latest
+          # Example of mounting a Secret as a volume
+          volumeMounts:
+            - name: api-config
+              mountPath: /etc/secrets
+
+        # Example Sidecar Container (Optional)
+        # Uncomment to use a sidecar pattern (e.g., Cloud SQL Proxy or Nginx)
+        # - image: gcr.io/cloud-solutions-images/nginx-conf-gen
+        #   name: sidecar-proxy
+        #   ports:
+        #     - name: http1
+        #       containerPort: 80
+
+      volumes:
+        - name: api-config
+          secret:
+            secretName: api-config
+            items:
+              - key: latest
+                path: config.json
+
+  traffic:
+    - percent: 100
+      latestRevision: true

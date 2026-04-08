@@ -1,0 +1,73 @@
+# Deployment Workflow: Cloud Run (Reference Template)
+#
+# Source Pattern: Google Cloud Blog Reference Architecture
+# https://cloud.google.com/blog/products/devops-sre/deploy-to-cloud-run-with-github-actions
+#
+# PRE-REQUISITES:
+# 1. Google Cloud Project with Cloud Run and Artifact Registry APIs enabled.
+# 2. Workload Identity Federation (WIF) configured.
+# 3. Service Account with 'roles/run.admin', 'roles/iam.serviceAccountUser', and 'roles/artifactregistry.writer'.
+
+name: 'Deploy to Cloud Run'
+
+on:
+  push:
+    branches:
+      - 'main'
+      - 'develop'
+  workflow_dispatch: # Allow manual trigger
+
+env:
+  PROJECT_ID: '<YOUR_PROJECT_ID>' # Replace or use secrets
+  REGION: 'us-central1'
+  SERVICE_NAME: 'ctm-v1-service'
+
+jobs:
+  deploy:
+    name: 'Build and Deploy'
+    runs-on: 'ubuntu-latest'
+
+    # Add 'id-token' with 'write' permissions for WIF
+    permissions:
+      contents: 'read'
+      id-token: 'write'
+
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@v4'
+
+      # Authenticate via Workload Identity Federation
+      # See: https://github.com/google-github-actions/auth
+      - id: 'auth'
+        name: 'Authenticate to Google Cloud'
+        uses: 'google-github-actions/auth@v2'
+        with:
+          workload_identity_provider: '${{ secrets.GCP_WIF_PROVIDER }}'
+          service_account: '${{ secrets.GCP_SA_EMAIL }}'
+
+      # Build and Push image to Artifact Registry
+      # This step assumes you have an Artifact Registry repository named 'ctm-v1'
+      - name: 'Build and Push Container'
+        run: |-
+          gcloud auth configure-docker ${env.REGION}-docker.pkg.dev
+          docker build -t "${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/ctm-v1/${{ env.SERVICE_NAME }}:${{ github.sha }}" .
+          docker push "${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/ctm-v1/${{ env.SERVICE_NAME }}:${{ github.sha }}"
+
+      # Deploy to Cloud Run
+      # See: https://github.com/google-github-actions/deploy-cloudrun
+      - id: 'deploy'
+        name: 'Deploy to Cloud Run'
+        uses: 'google-github-actions/deploy-cloudrun@v2'
+        with:
+          service: '${{ env.SERVICE_NAME }}'
+          region: '${{ env.REGION }}'
+          image: '${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/ctm-v1/${{ env.SERVICE_NAME }}:${{ github.sha }}'
+          flags: '--allow-unauthenticated' # Remove for internal-only services
+
+      # If you want to use a declarative manifest instead, comment out the 'with' block 
+      # above and use:
+      # with:
+      #   metadata: 'reference/cloudrun/manifests/service.yaml'
+
+      - name: 'Show Output'
+        run: 'echo ${{ steps.deploy.outputs.url }}'
